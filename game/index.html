@@ -1,0 +1,1067 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>星尘原野 · Aetheria — 开放世界冒险</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:100%; height:100%; overflow:hidden; background:#0b1026;
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    -webkit-user-select:none; user-select:none; touch-action:none; }
+  #game { position:absolute; inset:0; display:block; }
+  .overlay { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    flex-direction:column; z-index:20; text-align:center; color:#fff;
+    background:radial-gradient(ellipse at 50% 35%, rgba(64,90,180,.55), rgba(8,12,34,.92) 70%); }
+  .overlay.hidden { display:none; }
+  .title { font-size:clamp(42px,8vw,84px); font-weight:900; letter-spacing:.12em;
+    background:linear-gradient(180deg,#fff8d6,#ffd76a 55%,#ff9d4d);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 42px rgba(255,190,80,.25); }
+  .subtitle { margin-top:6px; font-size:clamp(13px,2vw,18px); letter-spacing:.5em; color:#bcd2ff; }
+  .panel { margin-top:26px; max-width:min(640px,92vw); padding:20px 28px; border-radius:16px;
+    background:rgba(13,20,48,.72); border:1px solid rgba(150,180,255,.35);
+    box-shadow:0 18px 50px rgba(0,0,0,.5); line-height:1.9; font-size:15px; color:#e6eeff; }
+  .panel b { color:#ffd76a; }
+  kbd { display:inline-block; min-width:24px; padding:1px 7px; border-radius:6px; font-size:13px;
+    background:#22315f; border:1px solid #4a63a8; border-bottom-width:3px; color:#fff; font-family:inherit; }
+  .btn { margin-top:28px; padding:15px 58px; font-size:20px; font-weight:800; letter-spacing:.2em;
+    color:#3a2403; background:linear-gradient(180deg,#ffe89a,#ffb84d); border:none; border-radius:999px;
+    cursor:pointer; box-shadow:0 10px 30px rgba(255,170,60,.45); transition:transform .15s, box-shadow .15s; }
+  .btn:hover { transform:translateY(-2px) scale(1.03); box-shadow:0 16px 38px rgba(255,170,60,.6); }
+  .btn:active { transform:scale(.98); }
+  #toast { position:absolute; left:50%; top:12%; transform:translateX(-50%); z-index:15;
+    padding:12px 30px; border-radius:999px; background:rgba(10,16,40,.85); color:#ffe9a8;
+    border:1px solid rgba(255,215,106,.6); font-size:17px; font-weight:700; letter-spacing:.06em;
+    opacity:0; transition:opacity .35s; pointer-events:none; white-space:nowrap; max-width:94vw; }
+  #dialog { position:absolute; left:50%; bottom:34px; transform:translateX(-50%); z-index:14;
+    width:min(680px,94vw); padding:16px 22px 14px; border-radius:14px; display:none;
+    background:rgba(10,16,40,.88); border:1px solid rgba(150,180,255,.5); color:#eef3ff;
+    box-shadow:0 14px 40px rgba(0,0,0,.55); }
+  #dialog .who { color:#ffd76a; font-weight:800; margin-bottom:5px; letter-spacing:.08em; }
+  #dialog .hint { margin-top:8px; font-size:12px; color:#9db4e8; text-align:right; }
+  .touch { position:absolute; z-index:12; display:none; }
+  body.touch-on .touch { display:block; }
+  #joy { left:26px; bottom:26px; width:128px; height:128px; border-radius:50%;
+    background:rgba(255,255,255,.08); border:2px solid rgba(255,255,255,.35); }
+  #joyKnob { position:absolute; left:50%; top:50%; width:54px; height:54px; border-radius:50%;
+    background:rgba(255,255,255,.35); transform:translate(-50%,-50%); }
+  .tbtn { right:26px; width:72px; height:72px; border-radius:50%; color:#fff; font-weight:800;
+    background:rgba(255,150,60,.4); border:2px solid rgba(255,255,255,.45); font-size:15px; }
+  #btnAtk { bottom:34px; } #btnAct { bottom:122px; right:108px; background:rgba(90,160,255,.4); }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="toast"></div>
+<div id="dialog"><div class="who"></div><div class="text"></div><div class="hint">按 E / 点击 继续</div></div>
+
+<div id="joy" class="touch"><div id="joyKnob"></div></div>
+<button id="btnAtk" class="touch tbtn">攻击</button>
+<button id="btnAct" class="touch tbtn">互动</button>
+
+<div id="startScreen" class="overlay">
+  <div class="title">星尘原野</div>
+  <div class="subtitle">A E T H E R I A</div>
+  <div class="panel">
+    星辰碎片散落在原野各处，魔物也随之躁动。<br>
+    探索村庄、森林、河流与湖泊，完成长老的委托，成为原野的守护者！<br><br>
+    <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键 移动 &nbsp; <kbd>Shift</kbd> 疾跑<br>
+    <kbd>空格</kbd> / 鼠标点击 挥剑 &nbsp; <kbd>E</kbd> 对话·互动 &nbsp; <kbd>P</kbd> 暂停 &nbsp; <kbd>M</kbd> 静音<br>
+    小心夜晚：魔物会变得更快。雨天路滑，雾天看不清远方。
+  </div>
+  <button class="btn" id="startBtn">开始冒险</button>
+</div>
+
+<div id="endScreen" class="overlay hidden">
+  <div class="title" id="endTitle">冒险完成</div>
+  <div class="panel" id="endText"></div>
+  <button class="btn" id="againBtn">继续自由探索</button>
+  <button class="btn" id="restartBtn" style="margin-top:14px;background:linear-gradient(180deg,#cfe2ff,#8fb4ff);color:#12244d">重新开始</button>
+</div>
+
+<script>
+"use strict";
+/* ================= 星尘原野 Aetheria =================
+   单文件开放世界游戏:程序化地形 / NPC / 敌人 / 任务链 /
+   昼夜循环 / 天气系统 / 小地图 / WebAudio 合成音效      */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let VW = 0, VH = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  VW = window.innerWidth; VH = window.innerHeight;
+  canvas.width = VW * DPR; canvas.height = VH * DPR;
+  canvas.style.width = VW + 'px'; canvas.style.height = VH + 'px';
+}
+window.addEventListener('resize', resize); resize();
+
+const WORLD = { w: 3400, h: 2500 };
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist2 = (ax, ay, bx, by) => { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; };
+const rand = (a, b) => a + Math.random() * (b - a);
+/* 可复现的伪随机,保证地形每次一致 */
+let seed = 20261227;
+function srand() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+const srange = (a, b) => a + srand() * (b - a);
+
+/* 河流:一条纵贯地图的正弦河道,桥在 y≈1180 处 */
+const riverX = y => 2150 + Math.sin(y / 420) * 260 + Math.sin(y / 137) * 60;
+const BRIDGE_Y = 1180, RIVER_HALF = 62;
+const LAKE = { x: 760, y: 1850, rx: 430, ry: 300 };
+function inWater(x, y) {
+  if (Math.abs(x - riverX(y)) < RIVER_HALF && Math.abs(y - BRIDGE_Y) > 52) return true;
+  const dx = (x - LAKE.x) / LAKE.rx, dy = (y - LAKE.y) / LAKE.ry;
+  return dx * dx + dy * dy < 1;
+}
+
+/* ---------- 世界生成 ---------- */
+const trees = [], rocks = [], houses = [], flowers = [], grassTufts = [];
+const VILLAGE = { x: 1050, y: 1050 };
+(function genWorld() {
+  const houseSpots = [[-260,-190],[40,-230],[300,-160],[-330,60],[330,40],[-180,250],[190,260],[0,-40]];
+  houseSpots.forEach(([dx, dy], i) => houses.push({
+    x: VILLAGE.x + dx, y: VILLAGE.y + dy, w: 150, h: 118,
+    hue: [16, 32, 210, 350, 45, 265, 130, 200][i], elder: i === 7 }));
+  let guard = 0;
+  while (trees.length < 300 && guard++ < 6000) {
+    const x = srange(60, WORLD.w - 60), y = srange(60, WORLD.h - 60);
+    if (inWater(x, y) || dist2(x, y, VILLAGE.x, VILLAGE.y) < 560 * 560) continue;
+    const forestBias = (x > 2400 || y < 650) ? 0.92 : 0.45;   // 东北是密林
+    if (srand() > forestBias) continue;
+    trees.push({ x, y, r: srange(15, 24), s: srange(0.85, 1.5),
+      pine: srand() < 0.55, hue: srange(95, 150), sway: srange(0, 6.28) });
+  }
+  guard = 0;
+  while (rocks.length < 90 && guard++ < 3000) {
+    const x = srange(50, WORLD.w - 50), y = srange(50, WORLD.h - 50);
+    if (inWater(x, y) || dist2(x, y, VILLAGE.x, VILLAGE.y) < 480 * 480) continue;
+    rocks.push({ x, y, r: srange(13, 30), a: srange(0, 6.28) });
+  }
+  for (let i = 0; i < 900; i++) {
+    const x = srange(20, WORLD.w - 20), y = srange(20, WORLD.h - 20);
+    if (!inWater(x, y)) flowers.push({ x, y, c: ['#ffd76a','#ff9ecb','#c3a6ff','#ffffff','#ff8f6b'][i % 5], s: srange(2, 4.2) });
+  }
+  for (let i = 0; i < 1400; i++) {
+    const x = srange(10, WORLD.w - 10), y = srange(10, WORLD.h - 10);
+    if (!inWater(x, y)) grassTufts.push({ x, y, s: srange(5, 11), hue: srange(95, 140) });
+  }
+})();
+
+/* 地形预渲染到离屏画布,运行时只贴图 */
+const terrain = document.createElement('canvas');
+terrain.width = WORLD.w; terrain.height = WORLD.h;
+(function paintTerrain() {
+  const g = terrain.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, WORLD.w, WORLD.h);
+  grad.addColorStop(0, '#79b657'); grad.addColorStop(0.5, '#5da24e'); grad.addColorStop(1, '#4c8f4c');
+  g.fillStyle = grad; g.fillRect(0, 0, WORLD.w, WORLD.h);
+  for (let i = 0; i < 260; i++) {                       // 草地色块
+    g.fillStyle = `hsla(${srange(85,145)},45%,${srange(30,46)}%,0.20)`;
+    g.beginPath(); g.ellipse(srange(0,WORLD.w), srange(0,WORLD.h), srange(60,260), srange(40,160), srange(0,3), 0, 6.29); g.fill();
+  }
+  /* 小路:村庄 → 桥 → 密林;村庄 → 湖 */
+  g.strokeStyle = '#cbb27f'; g.lineCap = 'round';
+  const path = (pts, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.stroke(); };
+  path([[VILLAGE.x, VILLAGE.y], [1500, 1120], [riverX(BRIDGE_Y) - 120, BRIDGE_Y],
+        [riverX(BRIDGE_Y) + 160, BRIDGE_Y], [2700, 1050], [3150, 700]], 54);
+  path([[VILLAGE.x, VILLAGE.y], [950, 1450], [LAKE.x + 120, LAKE.y - 260]], 44);
+  path([[VILLAGE.x, VILLAGE.y], [700, 650], [420, 320]], 40);
+  g.strokeStyle = 'rgba(160,130,80,.55)';
+  path([[VILLAGE.x, VILLAGE.y], [1500, 1120], [riverX(BRIDGE_Y) - 120, BRIDGE_Y]], 8);
+  /* 村庄广场 */
+  g.fillStyle = '#d8c08d'; g.beginPath(); g.ellipse(VILLAGE.x, VILLAGE.y + 30, 300, 220, 0, 0, 6.29); g.fill();
+  g.strokeStyle = 'rgba(150,120,70,.5)'; g.lineWidth = 5;
+  g.beginPath(); g.ellipse(VILLAGE.x, VILLAGE.y + 30, 210, 150, 0, 0, 6.29); g.stroke();
+  /* 湖 + 沙滩 */
+  g.fillStyle = '#e6d29a'; g.beginPath(); g.ellipse(LAKE.x, LAKE.y, LAKE.rx + 34, LAKE.ry + 30, 0, 0, 6.29); g.fill();
+  const lg = g.createRadialGradient(LAKE.x, LAKE.y, 60, LAKE.x, LAKE.y, LAKE.rx);
+  lg.addColorStop(0, '#5fc6e8'); lg.addColorStop(1, '#2e7fc4');
+  g.fillStyle = lg; g.beginPath(); g.ellipse(LAKE.x, LAKE.y, LAKE.rx, LAKE.ry, 0, 0, 6.29); g.fill();
+  /* 河流 */
+  for (const [w, col] of [[RIVER_HALF * 2 + 36, '#e6d29a'], [RIVER_HALF * 2, '#3f9fd8'], [RIVER_HALF * 1.1, '#63bde9']]) {
+    g.strokeStyle = col; g.lineWidth = w; g.beginPath();
+    for (let y = -40; y <= WORLD.h + 40; y += 26) { const x = riverX(y); y === -40 ? g.moveTo(x, y) : g.lineTo(x, y); }
+    g.stroke();
+  }
+  /* 木桥 */
+  const bx = riverX(BRIDGE_Y);
+  g.fillStyle = '#9a6b3f'; g.fillRect(bx - RIVER_HALF - 46, BRIDGE_Y - 46, (RIVER_HALF + 46) * 2, 92);
+  g.fillStyle = '#b3804f';
+  for (let x = bx - RIVER_HALF - 40; x < bx + RIVER_HALF + 40; x += 26) g.fillRect(x, BRIDGE_Y - 42, 20, 84);
+  g.fillStyle = '#7c5227'; g.fillRect(bx - RIVER_HALF - 46, BRIDGE_Y - 52, (RIVER_HALF + 46) * 2, 10);
+  g.fillRect(bx - RIVER_HALF - 46, BRIDGE_Y + 42, (RIVER_HALF + 46) * 2, 10);
+  /* 草丛与花 */
+  for (const t of grassTufts) {
+    g.strokeStyle = `hsl(${t.hue},45%,32%)`; g.lineWidth = 2; g.beginPath();
+    g.moveTo(t.x, t.y); g.lineTo(t.x - 3, t.y - t.s);
+    g.moveTo(t.x, t.y); g.lineTo(t.x + 1, t.y - t.s * 1.25);
+    g.moveTo(t.x, t.y); g.lineTo(t.x + 4, t.y - t.s * 0.85); g.stroke();
+  }
+  for (const f of flowers) { g.fillStyle = f.c; g.beginPath(); g.arc(f.x, f.y, f.s, 0, 6.29); g.fill();
+    g.fillStyle = '#fff6c9'; g.beginPath(); g.arc(f.x, f.y, f.s * 0.45, 0, 6.29); g.fill(); }
+})();
+
+/* ---------- 音效:WebAudio 合成,无外部文件 ---------- */
+let AC = null, muted = false;
+function audio() {
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === 'suspended') AC.resume();
+  } catch (e) { AC = null; }
+  return AC;
+}
+function tone(freq, dur, type, vol, slideTo, delay) {
+  if (muted) return;
+  try {
+    const ac = audio(); if (!ac) return;
+    const t = ac.currentTime + (delay || 0);
+    const o = ac.createOscillator(), gn = ac.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), t + dur);
+    gn.gain.setValueAtTime(vol || 0.12, t);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(gn).connect(ac.destination); o.start(t); o.stop(t + dur + 0.02);
+  } catch (e) { /* 无音频设备时静默 */ }
+}
+const sfx = {
+  swing: () => tone(720, 0.14, 'sawtooth', 0.045, 180),
+  hit:   () => { tone(200, 0.12, 'square', 0.1, 70); tone(90, 0.16, 'sine', 0.14, 45); },
+  hurt:  () => tone(320, 0.2, 'sawtooth', 0.1, 110),
+  coin:  () => { tone(1180, 0.09, 'sine', 0.1); tone(1560, 0.16, 'sine', 0.1, null, 0.07); },
+  shard: () => [880, 1174, 1568, 2093].forEach((f, i) => tone(f, 0.22, 'sine', 0.1, null, i * 0.08)),
+  quest: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.3, 'triangle', 0.13, null, i * 0.11)),
+  level: () => [392, 523, 659, 784, 1046].forEach((f, i) => tone(f, 0.34, 'triangle', 0.13, null, i * 0.09)),
+  talk:  () => tone(660, 0.08, 'sine', 0.06, 880),
+  die:   () => tone(420, 0.3, 'square', 0.08, 60)
+};
+
+/* ---------- 游戏状态 ---------- */
+const G = {
+  running: false, paused: false, over: false, won: false,
+  time: 0.32,            // 0~1 一天,0.32=清晨
+  weather: 'clear', weatherTimer: 40,
+  questStage: 0, kills: 0, shards: 0, coins: 0, playTime: 0
+};
+const player = { x: VILLAGE.x, y: VILLAGE.y + 190, r: 17, hp: 100, maxHp: 100,
+  stamina: 100, level: 1, xp: 0, xpNext: 60, face: 1, dir: Math.PI / 2,
+  walk: 0, atkT: 0, atkCd: 0, hurtCd: 0, vx: 0, vy: 0 };
+const cam = { x: 0, y: 0 };
+const particles = [], floaters = [], raindrops = [];
+
+const NPC_DEFS = [
+  { name: '长老 · 沧澜', x: VILLAGE.x, y: VILLAGE.y - 10, color: '#7b5ea7', elder: true,
+    lines: ['年轻人,星辰碎片昨夜坠落在原野各处。', '收集 5 枚碎片,再击退躁动的魔物,原野就能恢复安宁。', '碎片散布在湖边、密林与河对岸——小地图上的金点就是它们。'] },
+  { name: '铁匠 · 阿砧', x: VILLAGE.x - 240, y: VILLAGE.y + 90, color: '#b85c38',
+    lines: ['你的剑不错。按空格挥砍,贴身的魔物一下就能扫到。', '夜里魔物跑得快,别在密林里过夜。'] },
+  { name: '渔女 · 小汀', x: LAKE.x + 330, y: LAKE.y - 300, color: '#3e8fb0',
+    lines: ['湖边的水光最美,雨天还能看到彩虹呢。', '听说河对岸的密林深处藏着一枚碎片。'] },
+  { name: '旅人 · 风铃', x: riverX(BRIDGE_Y) + 260, y: BRIDGE_Y - 90, color: '#4d9e6b',
+    lines: ['过了桥就是野狼的地盘,它们比史莱姆难缠。', '疾跑要耗体力,体力条空了就跑不动啦。'] },
+  { name: '孩童 · 豆豆', x: VILLAGE.x + 170, y: VILLAGE.y + 170, color: '#e0a63c',
+    lines: ['哥哥姐姐,草丛里有金币哦,亮闪闪的!', '我数过啦,村里一共有八间房子!'] }
+];
+const npcs = NPC_DEFS.map(d => ({ ...d, hx: d.x, hy: d.y, r: 16, walk: rand(0, 6), tx: d.x, ty: d.y, wait: rand(0, 3) }));
+
+const enemies = [];
+function spawnEnemy(kind, x, y) {
+  const base = kind === 'wolf'
+    ? { hp: 55, speed: 118, dmg: 13, xp: 26, r: 19 }
+    : { hp: 34, speed: 62, dmg: 8, xp: 15, r: 20 };
+  enemies.push({ kind, x, y, ...base, maxHp: base.hp, vx: 0, vy: 0,
+    wanderA: rand(0, 6.28), hitT: 0, atkCd: 0, phase: rand(0, 6.28) });
+}
+function scatterEnemies() {
+  enemies.length = 0;
+  for (let i = 0; i < 16; i++) {
+    let x, y, ok = false;
+    for (let t = 0; t < 60 && !ok; t++) {
+      x = rand(140, WORLD.w - 140); y = rand(140, WORLD.h - 140);
+      ok = !inWater(x, y) && dist2(x, y, VILLAGE.x, VILLAGE.y) > 620 * 620;
+    }
+    if (ok) spawnEnemy(i < 6 ? 'wolf' : 'slime', x, y);
+  }
+}
+const pickups = [];
+function scatterPickups() {
+  pickups.length = 0;
+  const shardSpots = [[420, 320], [LAKE.x - 470, LAKE.y - 120], [3000, 480], [3150, 1500],
+    [1750, 420], [620, 2280], [2620, 2180], [1450, 2050]];
+  shardSpots.forEach(([x, y]) => pickups.push({ kind: 'shard', x, y, taken: false, phase: rand(0, 6.28) }));
+  for (let i = 0; i < 46; i++) {
+    let x, y, ok = false;
+    for (let t = 0; t < 40 && !ok; t++) {
+      x = rand(80, WORLD.w - 80); y = rand(80, WORLD.h - 80); ok = !inWater(x, y);
+    }
+    if (ok) pickups.push({ kind: i % 9 === 0 ? 'heart' : 'coin', x, y, taken: false, phase: rand(0, 6.28) });
+  }
+}
+scatterEnemies(); scatterPickups();
+
+/* ---------- 输入 ---------- */
+const keys = {};
+let joyVec = { x: 0, y: 0 };
+window.addEventListener('keydown', e => {
+  keys[e.key.toLowerCase()] = true;
+  if ([' ', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'].includes(e.key.toLowerCase())) e.preventDefault();
+  if (!G.running) return;
+  if (e.key === ' ') tryAttack();
+  if (e.key.toLowerCase() === 'e') interact();
+  if (e.key.toLowerCase() === 'p' || e.key === 'Escape') { G.paused = !G.paused; toast(G.paused ? '已暂停 — 按 P 继续' : '继续冒险'); }
+  if (e.key.toLowerCase() === 'm') { muted = !muted; toast(muted ? '已静音' : '声音开启'); }
+});
+window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+canvas.addEventListener('mousedown', e => {
+  if (!G.running || G.paused) return;
+  player.dir = Math.atan2(e.clientY - VH / 2, e.clientX - VW / 2);
+  player.face = Math.cos(player.dir) >= 0 ? 1 : -1;
+  tryAttack();
+});
+if ('ontouchstart' in window) document.body.classList.add('touch-on');
+(function touchControls() {
+  const joy = document.getElementById('joy'), knob = document.getElementById('joyKnob');
+  let joyId = null;
+  joy.addEventListener('touchstart', e => { joyId = e.changedTouches[0].identifier; }, { passive: true });
+  window.addEventListener('touchmove', e => {
+    for (const t of e.changedTouches) if (t.identifier === joyId) {
+      const r = joy.getBoundingClientRect();
+      let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+      const m = Math.hypot(dx, dy), max = 46;
+      if (m > max) { dx = dx / m * max; dy = dy / m * max; }
+      knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
+      joyVec = { x: dx / max, y: dy / max };
+    }
+  }, { passive: true });
+  window.addEventListener('touchend', e => {
+    for (const t of e.changedTouches) if (t.identifier === joyId) {
+      joyId = null; joyVec = { x: 0, y: 0 };
+      knob.style.transform = 'translate(-50%,-50%)';
+    }
+  });
+  document.getElementById('btnAtk').addEventListener('touchstart', e => { e.preventDefault(); tryAttack(); });
+  document.getElementById('btnAct').addEventListener('touchstart', e => { e.preventDefault(); interact(); });
+})();
+
+/* ---------- UI 提示 ---------- */
+const toastEl = document.getElementById('toast');
+let toastTimer = 0;
+function toast(msg, ms) {
+  toastEl.textContent = msg; toastEl.style.opacity = '1';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.style.opacity = '0'; }, ms || 2600);
+}
+const dialogEl = document.getElementById('dialog');
+let dialogNpc = null, dialogIdx = 0;
+function showDialog(npc) {
+  dialogNpc = npc; dialogIdx = 0; sfx.talk();
+  dialogEl.style.display = 'block';
+  dialogEl.querySelector('.who').textContent = npc.name;
+  dialogEl.querySelector('.text').textContent = npc.lines[0];
+}
+function advanceDialog() {
+  if (!dialogNpc) return false;
+  dialogIdx++;
+  if (dialogIdx >= dialogNpc.lines.length) {
+    const wasElder = dialogNpc.elder;
+    dialogEl.style.display = 'none'; dialogNpc = null;
+    if (wasElder) elderTalked();
+  } else {
+    sfx.talk();
+    dialogEl.querySelector('.text').textContent = dialogNpc.lines[dialogIdx];
+  }
+  return true;
+}
+dialogEl.addEventListener('click', advanceDialog);
+
+function questText() {
+  switch (G.questStage) {
+    case 0: return '与村庄长老对话';
+    case 1: return `收集星辰碎片 ${Math.min(G.shards, 5)} / 5`;
+    case 2: return `击退魔物 ${Math.min(G.kills, 8)} / 8`;
+    case 3: return '回去向长老复命';
+    default: return '原野恢复了安宁 · 自由探索';
+  }
+}
+function elderTalked() {
+  if (G.questStage === 0) {
+    G.questStage = 1; sfx.quest();
+    toast('新任务:收集 5 枚星辰碎片(小地图金点)');
+    checkQuest();
+  } else if (G.questStage === 3) {
+    G.questStage = 4; G.won = true; sfx.level();
+    burst(player.x, player.y - 30, '#ffd76a', 60, 260);
+    showEnd(true);
+  }
+}
+function checkQuest() {
+  if (G.questStage === 1 && G.shards >= 5) {
+    G.questStage = 2; sfx.quest(); toast('碎片集齐!击退 8 只魔物');
+  }
+  if (G.questStage === 2 && G.kills >= 8) {
+    G.questStage = 3; sfx.quest(); toast('魔物已退散,回去向长老复命');
+  }
+}
+function burst(x, y, color, n, speed) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, 6.28), s = rand(speed * 0.25, speed);
+    particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40,
+      life: rand(0.4, 1), t: 0, color, size: rand(2, 5) });
+  }
+}
+function floater(x, y, text, color) {
+  floaters.push({ x, y, text, color: color || '#fff', t: 0 });
+}
+
+/* ---------- 碰撞 ---------- */
+function collide(e) {
+  e.x = clamp(e.x, e.r + 8, WORLD.w - e.r - 8);
+  e.y = clamp(e.y, e.r + 8, WORLD.h - e.r - 8);
+  for (const t of trees) {
+    const d2 = dist2(e.x, e.y, t.x, t.y), min = e.r + t.r * 0.62;
+    if (d2 < min * min && d2 > 0.01) {
+      const d = Math.sqrt(d2);
+      e.x = t.x + (e.x - t.x) / d * min; e.y = t.y + (e.y - t.y) / d * min;
+    }
+  }
+  for (const r of rocks) {
+    const d2 = dist2(e.x, e.y, r.x, r.y), min = e.r + r.r * 0.8;
+    if (d2 < min * min && d2 > 0.01) {
+      const d = Math.sqrt(d2);
+      e.x = r.x + (e.x - r.x) / d * min; e.y = r.y + (e.y - r.y) / d * min;
+    }
+  }
+  for (const h of houses) {           // 房屋矩形(留门口在南侧)
+    const hw = h.w / 2 - 6, hh = h.h / 2 - 4;
+    const cx = clamp(e.x, h.x - hw, h.x + hw), cy = clamp(e.y, h.y - hh, h.y + hh);
+    const d2 = dist2(e.x, e.y, cx, cy);
+    if (d2 < e.r * e.r) {
+      if (d2 > 0.01) { const d = Math.sqrt(d2);
+        e.x = cx + (e.x - cx) / d * e.r; e.y = cy + (e.y - cy) / d * e.r; }
+      else e.y = h.y + hh + e.r;
+    }
+  }
+  if (inWater(e.x, e.y)) {            // 水面不可走:沿来路推回
+    const back = 4;
+    if (!inWater(e.x - Math.sign(e.vx || 1) * back, e.y)) e.x -= Math.sign(e.vx || 1) * back;
+    else if (!inWater(e.x, e.y - Math.sign(e.vy || 1) * back)) e.y -= Math.sign(e.vy || 1) * back;
+    else { e.x -= (e.vx || 0) * 0.05; e.y -= (e.vy || 0) * 0.05; }
+  }
+}
+
+/* ---------- 战斗与互动 ---------- */
+function tryAttack() {
+  if (!G.running || G.paused || G.over || player.atkCd > 0) return;
+  if (advanceDialog()) return;
+  player.atkT = 0.22; player.atkCd = 0.34; sfx.swing();
+  const reach = 86, arc = 1.9;
+  for (const en of enemies) {
+    const d = Math.hypot(en.x - player.x, en.y - player.y);
+    if (d > reach + en.r) continue;
+    let da = Math.atan2(en.y - player.y, en.x - player.x) - player.dir;
+    while (da > Math.PI) da -= Math.PI * 2;
+    while (da < -Math.PI) da += Math.PI * 2;
+    if (Math.abs(da) > arc / 2) continue;
+    const dmg = Math.round(rand(16, 24) + player.level * 3);
+    en.hp -= dmg; en.hitT = 0.18;
+    en.vx += Math.cos(player.dir) * 260; en.vy += Math.sin(player.dir) * 260;
+    floater(en.x, en.y - en.r - 14, '-' + dmg, '#ffe08a');
+    burst(en.x, en.y, en.kind === 'wolf' ? '#9aa7bd' : '#8fe388', 10, 170);
+    sfx.hit();
+    if (en.hp <= 0) killEnemy(en);
+  }
+}
+function killEnemy(en) {
+  en.dead = true; G.kills++; sfx.die();
+  burst(en.x, en.y, '#ffd76a', 26, 220);
+  gainXp(en.xp);
+  if (Math.random() < 0.55) pickups.push({ kind: Math.random() < 0.3 ? 'heart' : 'coin',
+    x: en.x + rand(-16, 16), y: en.y + rand(-16, 16), taken: false, phase: rand(0, 6.28) });
+  floater(en.x, en.y - 34, '+' + en.xp + ' XP', '#a8e6ff');
+  checkQuest();
+  setTimeout(() => {           // 远处重生,保持世界有生气
+    if (G.over) return;
+    let x, y, ok = false;
+    for (let t = 0; t < 50 && !ok; t++) {
+      x = rand(140, WORLD.w - 140); y = rand(140, WORLD.h - 140);
+      ok = !inWater(x, y) && dist2(x, y, player.x, player.y) > 700 * 700 &&
+           dist2(x, y, VILLAGE.x, VILLAGE.y) > 620 * 620;
+    }
+    if (ok) spawnEnemy(en.kind, x, y);
+  }, 6000);
+}
+function gainXp(n) {
+  player.xp += n;
+  while (player.xp >= player.xpNext) {
+    player.xp -= player.xpNext; player.level++;
+    player.xpNext = Math.round(player.xpNext * 1.45);
+    player.maxHp += 12; player.hp = player.maxHp;
+    sfx.level(); burst(player.x, player.y - 20, '#a8e6ff', 44, 240);
+    toast('升级!Lv.' + player.level + ' 生命上限提升');
+  }
+}
+function interact() {
+  if (!G.running || G.paused || G.over) return;
+  if (advanceDialog()) return;
+  let best = null, bd = 92 * 92;
+  for (const n of npcs) {
+    const d = dist2(player.x, player.y, n.x, n.y);
+    if (d < bd) { bd = d; best = n; }
+  }
+  if (best) {
+    player.dir = Math.atan2(best.y - player.y, best.x - player.x);
+    player.face = Math.cos(player.dir) >= 0 ? 1 : -1;
+    showDialog(best);
+  }
+}
+function hurtPlayer(dmg) {
+  if (player.hurtCd > 0 || G.over) return;
+  player.hp -= dmg; player.hurtCd = 0.7; sfx.hurt();
+  burst(player.x, player.y, '#ff7a6b', 12, 160);
+  floater(player.x, player.y - 40, '-' + dmg, '#ff9d8a');
+  if (player.hp <= 0) { player.hp = 0; G.over = true; showEnd(false); }
+}
+
+/* ---------- 更新 ---------- */
+function isNight() { return G.time < 0.24 || G.time > 0.78; }
+function update(dt) {
+  G.playTime += dt;
+  G.time = (G.time + dt / 240) % 1;                    // 4 分钟一天
+  G.weatherTimer -= dt;
+  if (G.weatherTimer <= 0) {
+    G.weatherTimer = rand(38, 70);
+    const roll = Math.random();
+    G.weather = roll < 0.58 ? 'clear' : roll < 0.83 ? 'rain' : 'fog';
+    if (G.weather === 'rain') toast('下雨了……');
+    if (G.weather === 'fog') toast('雾气弥漫,小心脚下');
+  }
+  /* 玩家移动 */
+  let mx = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0) + joyVec.x;
+  let my = (keys['s'] || keys['arrowdown'] ? 1 : 0) - (keys['w'] || keys['arrowup'] ? 1 : 0) + joyVec.y;
+  const mm = Math.hypot(mx, my);
+  const wantSprint = keys['shift'] && player.stamina > 1 && mm > 0.1;
+  if (wantSprint) player.stamina = Math.max(0, player.stamina - 30 * dt);
+  else player.stamina = Math.min(100, player.stamina + 20 * dt);
+  let speed = wantSprint ? 335 : 218;
+  if (G.weather === 'rain') speed *= 0.92;
+  if (mm > 0.1) {
+    mx /= Math.max(1, mm); my /= Math.max(1, mm);
+    player.vx = mx * speed; player.vy = my * speed;
+    player.x += player.vx * dt; player.y += player.vy * dt;
+    player.dir = Math.atan2(my, mx);
+    player.face = mx >= 0 ? 1 : -1;
+    player.walk += dt * (wantSprint ? 13 : 9.5);
+    if (Math.random() < dt * 6) particles.push({ x: player.x + rand(-8, 8), y: player.y + 16,
+      vx: rand(-14, 14), vy: rand(-26, -6), life: 0.5, t: 0, color: 'rgba(210,200,160,.7)', size: rand(2, 4) });
+  } else { player.vx = 0; player.vy = 0; }
+  collide(player);
+  player.atkCd = Math.max(0, player.atkCd - dt);
+  player.atkT = Math.max(0, player.atkT - dt);
+  player.hurtCd = Math.max(0, player.hurtCd - dt);
+  if (player.hp < player.maxHp && !enemies.some(e => dist2(e.x, e.y, player.x, player.y) < 320 * 320))
+    player.hp = Math.min(player.maxHp, player.hp + 1.6 * dt);   // 脱战缓慢回复
+
+  /* NPC 闲逛 */
+  for (const n of npcs) {
+    n.wait -= dt;
+    const d = Math.hypot(n.tx - n.x, n.ty - n.y);
+    if (d < 8 || n.wait < -14) {
+      n.tx = n.hx + rand(-130, 130); n.ty = n.hy + rand(-110, 110);
+      n.wait = rand(1.5, 5);
+    } else if (n.wait <= 0 && dialogNpc !== n) {
+      n.x += (n.tx - n.x) / d * 42 * dt; n.y += (n.ty - n.y) / d * 42 * dt;
+      n.walk += dt * 7; n.vx = n.tx - n.x; n.vy = n.ty - n.y;
+      collide(n);
+    }
+  }
+  /* 敌人 AI */
+  const nightBoost = isNight() ? 1.35 : 1;
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const en = enemies[i];
+    if (en.dead) { enemies.splice(i, 1); continue; }
+    en.hitT = Math.max(0, en.hitT - dt);
+    en.atkCd = Math.max(0, en.atkCd - dt);
+    const d = Math.hypot(player.x - en.x, player.y - en.y);
+    const aggro = en.kind === 'wolf' ? 340 : 265;
+    if (d < aggro && !G.over) {
+      const sp = en.speed * nightBoost;
+      en.vx += (player.x - en.x) / (d || 1) * sp * 3.2 * dt;
+      en.vy += (player.y - en.y) / (d || 1) * sp * 3.2 * dt;
+    } else {
+      en.wanderA += rand(-1.6, 1.6) * dt;
+      en.vx += Math.cos(en.wanderA) * 26 * dt;
+      en.vy += Math.sin(en.wanderA) * 26 * dt;
+    }
+    en.vx *= Math.pow(0.0018, dt); en.vy *= Math.pow(0.0018, dt);   // 阻尼
+    const cap = en.speed * nightBoost * 1.9, vm = Math.hypot(en.vx, en.vy);
+    if (vm > cap) { en.vx = en.vx / vm * cap; en.vy = en.vy / vm * cap; }
+    en.x += en.vx * dt; en.y += en.vy * dt;
+    collide(en);
+    en.phase += dt * (2 + vm / 46);
+    if (d < en.r + player.r + 4 && en.atkCd <= 0) {
+      en.atkCd = 0.95; hurtPlayer(en.dmg);
+      player.x += (player.x - en.x) / (d || 1) * 26;
+      player.y += (player.y - en.y) / (d || 1) * 26;
+      collide(player);
+    }
+  }
+  /* 拾取 */
+  for (const p of pickups) {
+    if (p.taken) continue;
+    p.phase += dt * 3;
+    if (dist2(player.x, player.y, p.x, p.y) < 40 * 40) {
+      p.taken = true;
+      if (p.kind === 'coin') { G.coins += 5; sfx.coin(); floater(p.x, p.y - 18, '+5 金币', '#ffd76a');
+        burst(p.x, p.y, '#ffd76a', 8, 110); }
+      if (p.kind === 'heart') { player.hp = Math.min(player.maxHp, player.hp + 30); sfx.coin();
+        floater(p.x, p.y - 18, '+30 生命', '#ff9ecb'); burst(p.x, p.y, '#ff9ecb', 12, 120); }
+      if (p.kind === 'shard') { G.shards++; sfx.shard();
+        floater(p.x, p.y - 26, '星辰碎片 ' + G.shards + ' / 5', '#ffe9a8');
+        burst(p.x, p.y, '#ffe9a8', 34, 230); toast('获得星辰碎片!(' + Math.min(G.shards, 5) + '/5)');
+        checkQuest(); }
+    }
+  }
+  /* 粒子 / 浮字 / 雨 */
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i]; p.t += dt;
+    if (p.t >= p.life) { particles.splice(i, 1); continue; }
+    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 130 * dt;
+  }
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i]; f.t += dt; f.y -= 42 * dt;
+    if (f.t > 1.15) floaters.splice(i, 1);
+  }
+  if (G.weather === 'rain') {
+    for (let i = 0; i < 7; i++) raindrops.push({ x: cam.x + rand(-60, VW + 60),
+      y: cam.y - 30, v: rand(760, 980) });
+  }
+  for (let i = raindrops.length - 1; i >= 0; i--) {
+    const r = raindrops[i]; r.y += r.v * dt; r.x += 130 * dt;
+    if (r.y > cam.y + VH + 40) raindrops.splice(i, 1);
+  }
+  cam.x = clamp(player.x - VW / 2, 0, Math.max(0, WORLD.w - VW));
+  cam.y = clamp(player.y - VH / 2, 0, Math.max(0, WORLD.h - VH));
+  if (WORLD.w < VW) cam.x = (WORLD.w - VW) / 2;
+  if (WORLD.h < VH) cam.y = (WORLD.h - VH) / 2;
+}
+
+/* ---------- 绘制 ---------- */
+function shadow(x, y, rx) {
+  ctx.fillStyle = 'rgba(20,40,20,.28)';
+  ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.36, 0, 0, 6.29); ctx.fill();
+}
+function drawHouse(h) {
+  const x = h.x - cam.x, y = h.y - cam.y;
+  shadow(x, y + h.h / 2 + 8, h.w * 0.55);
+  ctx.fillStyle = '#f3e5c8'; ctx.fillRect(x - h.w / 2, y - h.h / 2 + 26, h.w, h.h - 26);
+  ctx.fillStyle = 'rgba(0,0,0,.08)'; ctx.fillRect(x - h.w / 2, y + h.h / 2 - 16, h.w, 16);
+  ctx.fillStyle = `hsl(${h.hue},52%,42%)`;                    // 屋顶
+  ctx.beginPath();
+  ctx.moveTo(x - h.w / 2 - 16, y - h.h / 2 + 34);
+  ctx.lineTo(x, y - h.h / 2 - 44);
+  ctx.lineTo(x + h.w / 2 + 16, y - h.h / 2 + 34);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = `hsl(${h.hue},55%,52%)`;
+  ctx.beginPath();
+  ctx.moveTo(x - h.w / 2 - 16, y - h.h / 2 + 34); ctx.lineTo(x, y - h.h / 2 - 44);
+  ctx.lineTo(x, y - h.h / 2 + 34); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#7c5227'; ctx.fillRect(x - 17, y + h.h / 2 - 62, 34, 62);   // 门
+  ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(x + 9, y + h.h / 2 - 30, 3.4, 0, 6.29); ctx.fill();
+  const lit = isNight();
+  for (const wx of [-48, 48]) {
+    ctx.fillStyle = lit ? '#ffdf8a' : '#9fd4ee';
+    ctx.fillRect(x + wx - 14, y - 2, 28, 30);
+    ctx.strokeStyle = '#7c5227'; ctx.lineWidth = 3; ctx.strokeRect(x + wx - 14, y - 2, 28, 30);
+    ctx.beginPath(); ctx.moveTo(x + wx, y - 2); ctx.lineTo(x + wx, y + 28); ctx.stroke();
+  }
+  if (h.elder) { ctx.fillStyle = '#ffd76a'; ctx.font = 'bold 15px sans-serif';
+    ctx.textAlign = 'center'; ctx.fillText('✦ 长老屋 ✦', x, y - h.h / 2 - 54); }
+}
+function drawTree(t, now) {
+  const x = t.x - cam.x, y = t.y - cam.y, s = t.s;
+  const sway = Math.sin(now / 900 + t.sway) * 2.2;
+  shadow(x, y + 6, 26 * s);
+  ctx.fillStyle = '#7a5230'; ctx.fillRect(x - 5 * s, y - 26 * s, 10 * s, 30 * s);
+  if (t.pine) {
+    for (let i = 0; i < 3; i++) {
+      const w = (52 - i * 12) * s, top = y - (96 - i * 26) * s;
+      ctx.fillStyle = `hsl(${t.hue},42%,${26 + i * 5}%)`;
+      ctx.beginPath();
+      ctx.moveTo(x - w / 2 + sway * i * 0.4, top + 44 * s);
+      ctx.lineTo(x + sway * (i + 1) * 0.5, top);
+      ctx.lineTo(x + w / 2 + sway * i * 0.4, top + 44 * s);
+      ctx.closePath(); ctx.fill();
+    }
+  } else {
+    for (const [dx, dy, r, l] of [[0, -62, 36, 34], [-26, -44, 27, 30], [26, -46, 28, 38], [0, -84, 27, 42]]) {
+      ctx.fillStyle = `hsl(${t.hue},45%,${l}%)`;
+      ctx.beginPath(); ctx.arc(x + dx * s + sway, y + dy * s, r * s, 0, 6.29); ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,255,220,.35)';
+    ctx.beginPath(); ctx.arc(x - 12 * s + sway, y - 78 * s, 12 * s, 0, 6.29); ctx.fill();
+  }
+}
+function drawRock(r) {
+  const x = r.x - cam.x, y = r.y - cam.y;
+  shadow(x, y + r.r * 0.5, r.r);
+  ctx.fillStyle = '#8d97a5';
+  ctx.beginPath();
+  for (let i = 0; i < 7; i++) {
+    const a = r.a + i / 7 * 6.28, rr = r.r * (0.78 + ((i * 37) % 10) / 34);
+    const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr * 0.8 - r.r * 0.25;
+    i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.35)';
+  ctx.beginPath(); ctx.ellipse(x - r.r * 0.3, y - r.r * 0.55, r.r * 0.42, r.r * 0.22, -0.5, 0, 6.29); ctx.fill();
+}
+function drawFigure(x, y, opts) {
+  /* opts: color 斗篷色, walk 步态, face 朝向, hood 是否兜帽, skin */
+  const bob = Math.abs(Math.sin(opts.walk)) * 3.4;
+  shadow(x, y + 20, 17);
+  ctx.save(); ctx.translate(x, y - bob); ctx.scale(opts.face, 1);
+  const legSwing = Math.sin(opts.walk) * 8;
+  ctx.fillStyle = '#3d4666';
+  ctx.fillRect(-8 + legSwing * 0.5, 6, 7, 15); ctx.fillRect(2 - legSwing * 0.5, 6, 7, 15);
+  ctx.fillStyle = opts.color;                                   // 斗篷/外衣
+  ctx.beginPath();
+  ctx.moveTo(-14, 14); ctx.quadraticCurveTo(-16, -14, -8, -22);
+  ctx.lineTo(9, -22); ctx.quadraticCurveTo(16, -12, 14, 14);
+  ctx.quadraticCurveTo(0, 20, -14, 14); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(-14, 8, 28, 4);
+  ctx.fillStyle = opts.skin || '#ffd9b3';                       // 脸
+  ctx.beginPath(); ctx.arc(1, -30, 11, 0, 6.29); ctx.fill();
+  if (opts.hood) {
+    ctx.fillStyle = opts.color;
+    ctx.beginPath(); ctx.arc(0, -33, 14, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-13, -36); ctx.lineTo(-24, -52); ctx.lineTo(-4, -44);
+    ctx.closePath(); ctx.fill();                                 // 帽尖
+  } else {
+    ctx.fillStyle = opts.hair || '#5a3d22';
+    ctx.beginPath(); ctx.arc(0, -34, 11.5, Math.PI, 6.29); ctx.fill();
+  }
+  ctx.fillStyle = '#26304d';
+  ctx.beginPath(); ctx.arc(5, -30, 1.8, 0, 6.29); ctx.fill();    // 眼睛
+  ctx.restore();
+}
+function drawPlayer(now) {
+  const x = player.x - cam.x, y = player.y - cam.y;
+  if (player.hurtCd > 0.35 && Math.floor(now / 70) % 2 === 0) ctx.globalAlpha = 0.45;
+  drawFigure(x, y, { color: '#31549e', walk: player.walk, face: player.face, hood: true });
+  ctx.globalAlpha = 1;
+  /* 剑:待机垂放 / 挥砍弧光 */
+  ctx.save(); ctx.translate(x, y - 6);
+  if (player.atkT > 0) {
+    const p = 1 - player.atkT / 0.22;
+    const a = player.dir - 0.95 + p * 1.9;
+    ctx.strokeStyle = 'rgba(190,225,255,.55)'; ctx.lineWidth = 15; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(0, 0, 58, player.dir - 0.95, a); ctx.stroke();
+    ctx.rotate(a);
+    ctx.fillStyle = '#e8f2ff'; ctx.fillRect(16, -3, 52, 6);
+    ctx.fillStyle = '#ffd76a'; ctx.fillRect(12, -7, 6, 14);
+  } else {
+    ctx.rotate(player.face > 0 ? 0.7 : Math.PI - 0.7);
+    ctx.fillStyle = '#dbe7f5'; ctx.fillRect(14, -2.5, 40, 5);
+    ctx.fillStyle = '#ffd76a'; ctx.fillRect(10, -6, 5, 12);
+  }
+  ctx.restore();
+}
+function drawNpc(n) {
+  const x = n.x - cam.x, y = n.y - cam.y;
+  drawFigure(x, y, { color: n.color, walk: n.walk, face: (n.tx >= n.x ? 1 : -1),
+    hood: n.elder, hair: n.elder ? '#e8e8f0' : '#5a3d22' });
+  ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(8,14,36,.65)';
+  const w = ctx.measureText(n.name).width + 16;
+  ctx.beginPath(); ctx.roundRect(x - w / 2, y - 74, w, 21, 10); ctx.fill();
+  ctx.fillStyle = n.elder ? '#ffd76a' : '#eaf1ff';
+  ctx.fillText(n.name, x, y - 59);
+  if (dist2(player.x, player.y, n.x, n.y) < 92 * 92 && !dialogNpc) {
+    ctx.fillStyle = '#fff'; ctx.font = 'bold 14px sans-serif';
+    ctx.fillText('[ E ] 对话', x, y - 84);
+  }
+  if (n.elder && (G.questStage === 0 || G.questStage === 3)) {
+    const bobY = Math.sin(performance.now() / 280) * 4;
+    ctx.fillStyle = '#ffd76a'; ctx.font = '900 26px sans-serif';
+    ctx.fillText('!', x, y - 92 + bobY);
+  }
+}
+function drawEnemy(en) {
+  const x = en.x - cam.x, y = en.y - cam.y;
+  shadow(x, y + en.r * 0.8, en.r);
+  const flash = en.hitT > 0;
+  if (en.kind === 'slime') {
+    const squash = 1 + Math.sin(en.phase * 2.4) * 0.14;
+    ctx.save(); ctx.translate(x, y); ctx.scale(2 - squash, squash);
+    const g = ctx.createRadialGradient(-6, -14, 4, 0, 0, 26);
+    g.addColorStop(0, flash ? '#ffffff' : '#b8f2a0');
+    g.addColorStop(1, flash ? '#ffd9d9' : '#4fae4a');
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(0, 0, 21, Math.PI, 0);
+    ctx.quadraticCurveTo(21, 13, 0, 14); ctx.quadraticCurveTo(-21, 13, -21, 0); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#1e3a1e';
+    ctx.beginPath(); ctx.arc(x - 7, y - 8, 2.6, 0, 6.29); ctx.arc(x + 7, y - 8, 2.6, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#1e3a1e'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y - 1, 5, 0.3, Math.PI - 0.3); ctx.stroke();
+  } else {
+    const face = en.vx >= 0 ? 1 : -1;
+    ctx.save(); ctx.translate(x, y); ctx.scale(face, 1);
+    const run = Math.sin(en.phase * 3) * 6;
+    ctx.strokeStyle = flash ? '#fff' : '#5b6678'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(-13, 8); ctx.lineTo(-15 + run, 20);
+    ctx.moveTo(12, 8); ctx.lineTo(14 - run, 20); ctx.stroke();
+    ctx.fillStyle = flash ? '#ffffff' : '#78859c';
+    ctx.beginPath(); ctx.ellipse(0, 0, 26, 15, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = flash ? '#ffe9e9' : '#8d9bb3';
+    ctx.beginPath(); ctx.arc(24, -9, 12, 0, 6.29); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(16, -18); ctx.lineTo(19, -30); ctx.lineTo(25, -19); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(27, -19); ctx.lineTo(33, -29); ctx.lineTo(35, -17); ctx.fill();
+    ctx.fillStyle = '#e8eef7'; ctx.beginPath(); ctx.ellipse(34, -5, 8, 5.5, 0, 0, 6.29); ctx.fill();
+    ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.arc(27, -12, 2.6, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = flash ? '#fff' : '#5b6678'; ctx.lineWidth = 7;
+    ctx.beginPath(); ctx.moveTo(-24, -4); ctx.quadraticCurveTo(-40, -14, -44, -2); ctx.stroke();
+    ctx.restore();
+  }
+  if (en.hp < en.maxHp) {
+    ctx.fillStyle = 'rgba(8,14,36,.7)'; ctx.fillRect(x - 24, y - en.r - 24, 48, 7);
+    ctx.fillStyle = '#ff6b5e'; ctx.fillRect(x - 23, y - en.r - 23, 46 * Math.max(0, en.hp / en.maxHp), 5);
+  }
+}
+function drawPickup(p, now) {
+  const x = p.x - cam.x, y = p.y - cam.y + Math.sin(p.phase) * 4;
+  if (p.kind === 'coin') {
+    ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(x, y, 9, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#d99a26'; ctx.lineWidth = 2.5; ctx.stroke();
+    ctx.fillStyle = '#d99a26'; ctx.font = 'bold 11px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('¥', x, y + 4);
+  } else if (p.kind === 'heart') {
+    ctx.fillStyle = '#ff6b9d'; ctx.save(); ctx.translate(x, y); ctx.scale(1.15, 1.15);
+    ctx.beginPath(); ctx.moveTo(0, 8);
+    ctx.bezierCurveTo(-14, -4, -7, -14, 0, -6);
+    ctx.bezierCurveTo(7, -14, 14, -4, 0, 8); ctx.fill(); ctx.restore();
+  } else {
+    const pulse = 1 + Math.sin(now / 240 + p.phase) * 0.16;
+    const glow = ctx.createRadialGradient(x, y, 2, x, y, 46 * pulse);
+    glow.addColorStop(0, 'rgba(255,230,150,.85)'); glow.addColorStop(1, 'rgba(255,230,150,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(x, y, 46 * pulse, 0, 6.29); ctx.fill();
+    ctx.save(); ctx.translate(x, y); ctx.rotate(now / 700 + p.phase); ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * 6.28, r = i % 2 ? 7 : 19;
+      i === 0 ? ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r)
+              : ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fffbe8'; ctx.beginPath(); ctx.arc(0, 0, 5.5, 0, 6.29); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function bar(x, y, w, h, frac, color, label) {
+  ctx.fillStyle = 'rgba(8,14,36,.72)';
+  ctx.beginPath(); ctx.roundRect(x - 3, y - 3, w + 6, h + 6, 8); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,.16)';
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, 5); ctx.fill();
+  ctx.fillStyle = color;
+  if (frac > 0.01) { ctx.beginPath(); ctx.roundRect(x, y, w * clamp(frac, 0, 1), h, 5); ctx.fill(); }
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 12px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(label, x + 8, y + h - 4);
+}
+function drawHUD() {
+  bar(22, 22, 230, 19, player.hp / player.maxHp, '#ff6b5e',
+    `生命 ${Math.ceil(player.hp)} / ${player.maxHp}`);
+  bar(22, 52, 190, 14, player.stamina / 100, '#7ed957', '体力');
+  bar(22, 76, 230, 12, player.xp / player.xpNext, '#5ec8ff',
+    `Lv.${player.level}  经验 ${player.xp}/${player.xpNext}`);
+  ctx.fillStyle = 'rgba(8,14,36,.72)';
+  ctx.beginPath(); ctx.roundRect(22, 100, 252, 66, 12); ctx.fill();
+  ctx.fillStyle = '#ffd76a'; ctx.font = 'bold 14px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText('◆ 当前任务', 36, 124);
+  ctx.fillStyle = '#eef3ff'; ctx.font = '15px sans-serif';
+  ctx.fillText(questText(), 36, 148);
+  /* 右上角:金币 / 碎片 / 时间天气 */
+  const clockH = Math.floor(G.time * 24), clockM = Math.floor((G.time * 24 % 1) * 60);
+  const wIcon = G.weather === 'rain' ? '🌧 雨' : G.weather === 'fog' ? '🌫 雾' : (isNight() ? '🌙 夜' : '☀ 晴');
+  ctx.fillStyle = 'rgba(8,14,36,.72)';
+  ctx.beginPath(); ctx.roundRect(VW - 238, 22, 216, 66, 12); ctx.fill();
+  ctx.fillStyle = '#ffe9a8'; ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(`🪙 ${G.coins}    ✦ ${Math.min(G.shards, 5)}/5`, VW - 220, 50);
+  ctx.fillStyle = '#cfe0ff'; ctx.font = '14px sans-serif';
+  ctx.fillText(`${wIcon}   ${String(clockH).padStart(2, '0')}:${String(clockM).padStart(2, '0')}`, VW - 220, 76);
+  drawMinimap();
+  if (G.paused) {
+    ctx.fillStyle = 'rgba(6,10,28,.55)'; ctx.fillRect(0, 0, VW, VH);
+    ctx.fillStyle = '#fff'; ctx.font = '900 44px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('已暂停', VW / 2, VH / 2);
+  }
+}
+function drawMinimap() {
+  const mw = 196, mh = Math.round(mw * WORLD.h / WORLD.w);
+  const x0 = VW - mw - 22, y0 = 100;
+  ctx.save();
+  ctx.beginPath(); ctx.roundRect(x0, y0, mw, mh, 12); ctx.clip();
+  ctx.drawImage(terrain, x0, y0, mw, mh);
+  ctx.fillStyle = 'rgba(10,16,40,.18)'; ctx.fillRect(x0, y0, mw, mh);
+  const px = x => x0 + x / WORLD.w * mw, py = y => y0 + y / WORLD.h * mh;
+  for (const p of pickups) if (!p.taken && p.kind === 'shard') {
+    ctx.fillStyle = '#ffd76a'; ctx.beginPath(); ctx.arc(px(p.x), py(p.y), 3.6, 0, 6.29); ctx.fill();
+  }
+  for (const n of npcs) {
+    ctx.fillStyle = n.elder ? '#ffd76a' : '#7ec8ff';
+    ctx.beginPath(); ctx.arc(px(n.x), py(n.y), 3, 0, 6.29); ctx.fill();
+  }
+  for (const en of enemies) {
+    ctx.fillStyle = 'rgba(255,90,80,.9)';
+    ctx.beginPath(); ctx.arc(px(en.x), py(en.y), 2.4, 0, 6.29); ctx.fill();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 1.6;
+  ctx.strokeRect(px(cam.x), py(cam.y), VW / WORLD.w * mw, VH / WORLD.h * mh);
+  ctx.fillStyle = '#fff'; ctx.strokeStyle = '#31549e'; ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(px(player.x), py(player.y), 5, 0, 6.29); ctx.fill(); ctx.stroke();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(170,195,255,.8)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(x0, y0, mw, mh, 12); ctx.stroke();
+}
+function drawAtmosphere(now) {
+  /* 昼夜:按时间插值夜幕透明度与色调 */
+  const t = G.time;
+  let dark = 0;
+  if (t < 0.22 || t > 0.8) dark = 0.52;
+  else if (t < 0.3) dark = 0.52 * (0.3 - t) / 0.08;
+  else if (t > 0.7) dark = 0.52 * (t - 0.7) / 0.1;
+  if (dark > 0.01) {
+    ctx.fillStyle = `rgba(10,14,52,${dark})`; ctx.fillRect(0, 0, VW, VH);
+    /* 星星与萤火虫 */
+    ctx.fillStyle = `rgba(255,255,235,${dark * 1.5})`;
+    for (let i = 0; i < 70; i++) {
+      const sx = (i * 173.3) % VW, sy = (i * 97.7) % (VH * 0.5);
+      ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(now / 700 + i));
+      ctx.fillRect(sx, sy, 2, 2);
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 26; i++) {
+      const fx = (i * 389.1 + Math.sin(now / 1400 + i * 2.1) * 60) % VW;
+      const fy = (i * 211.7 + Math.cos(now / 1100 + i) * 44) % VH;
+      const g = ctx.createRadialGradient(fx, fy, 0, fx, fy, 13);
+      g.addColorStop(0, 'rgba(200,255,150,.9)'); g.addColorStop(1, 'rgba(200,255,150,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(fx, fy, 13, 0, 6.29); ctx.fill();
+    }
+    /* 玩家周围暖光 */
+    const px = player.x - cam.x, py = player.y - cam.y;
+    const lamp = ctx.createRadialGradient(px, py, 30, px, py, 300);
+    lamp.addColorStop(0, 'rgba(255,205,120,.20)'); lamp.addColorStop(1, 'rgba(255,205,120,0)');
+    ctx.fillStyle = lamp; ctx.fillRect(0, 0, VW, VH);
+  }
+  if ((t > 0.66 && t < 0.82) || (t > 0.2 && t < 0.33)) {   // 晨昏暖色
+    ctx.fillStyle = 'rgba(255,140,60,.13)'; ctx.fillRect(0, 0, VW, VH);
+  }
+  if (G.weather === 'rain') {
+    ctx.fillStyle = 'rgba(40,60,110,.16)'; ctx.fillRect(0, 0, VW, VH);
+    ctx.strokeStyle = 'rgba(180,215,255,.55)'; ctx.lineWidth = 1.6; ctx.beginPath();
+    for (const r of raindrops) {
+      ctx.moveTo(r.x - cam.x, r.y - cam.y);
+      ctx.lineTo(r.x - cam.x - 4, r.y - cam.y + 17);
+    }
+    ctx.stroke();
+  }
+  if (G.weather === 'fog') {
+    const px = player.x - cam.x, py = player.y - cam.y;
+    const fog = ctx.createRadialGradient(px, py, 130, px, py, 620);
+    fog.addColorStop(0, 'rgba(225,235,245,.05)');
+    fog.addColorStop(1, 'rgba(225,235,245,.78)');
+    ctx.fillStyle = fog; ctx.fillRect(0, 0, VW, VH);
+  }
+  /* 暗角 */
+  const vg = ctx.createRadialGradient(VW / 2, VH / 2, Math.min(VW, VH) * 0.42, VW / 2, VH / 2, Math.max(VW, VH) * 0.78);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(5,8,24,.34)');
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, VW, VH);
+}
+function render(now) {
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.fillStyle = '#2e5d3a'; ctx.fillRect(0, 0, VW, VH);
+  ctx.drawImage(terrain, cam.x, cam.y, VW, VH, 0, 0, VW, VH);
+  /* 水面波光 */
+  ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 26; i++) {
+    const wy = ((i * 331 + now / 26) % WORLD.h);
+    const wx = riverX(wy) + Math.sin(i * 7.3) * 34;
+    const sx = wx - cam.x, sy = wy - cam.y;
+    if (sx < -40 || sx > VW + 40 || sy < -20 || sy > VH + 20) continue;
+    ctx.beginPath(); ctx.moveTo(sx - 13, sy); ctx.lineTo(sx + 13, sy); ctx.stroke();
+  }
+  const visible = (x, y, m) => x > cam.x - m && x < cam.x + VW + m && y > cam.y - m && y < cam.y + VH + m;
+  for (const p of pickups) if (!p.taken && visible(p.x, p.y, 70)) drawPickup(p, now);
+  /* 按 y 排序实现纵深遮挡 */
+  const drawList = [];
+  for (const h of houses) if (visible(h.x, h.y, 260)) drawList.push({ y: h.y + h.h / 2, f: () => drawHouse(h) });
+  for (const t of trees) if (visible(t.x, t.y, 160)) drawList.push({ y: t.y, f: () => drawTree(t, now) });
+  for (const r of rocks) if (visible(r.x, r.y, 90)) drawList.push({ y: r.y, f: () => drawRock(r) });
+  for (const n of npcs) if (visible(n.x, n.y, 120)) drawList.push({ y: n.y + 18, f: () => drawNpc(n) });
+  for (const en of enemies) if (visible(en.x, en.y, 120)) drawList.push({ y: en.y + 16, f: () => drawEnemy(en) });
+  drawList.push({ y: player.y + 18, f: () => drawPlayer(now) });
+  drawList.sort((a, b) => a.y - b.y);
+  for (const d of drawList) d.f();
+  for (const p of particles) {
+    ctx.globalAlpha = 1 - p.t / p.life;
+    ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x - cam.x, p.y - cam.y, p.size, 0, 6.29); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = 'bold 16px sans-serif'; ctx.textAlign = 'center';
+  for (const f of floaters) {
+    ctx.globalAlpha = 1 - f.t / 1.15;
+    ctx.fillStyle = 'rgba(8,14,36,.75)';
+    ctx.fillText(f.text, f.x - cam.x + 1.5, f.y - cam.y + 1.5);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x - cam.x, f.y - cam.y);
+  }
+  ctx.globalAlpha = 1;
+  drawAtmosphere(now);
+  if (G.running) drawHUD();
+}
+
+/* ---------- 主循环与启停 ---------- */
+let lastTs = 0;
+function loop(ts) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (ts - lastTs) / 1000 || 0.016);
+  lastTs = ts;
+  if (G.running && !G.paused && !G.over) update(dt);
+  else { cam.x = clamp(player.x - VW / 2, 0, Math.max(0, WORLD.w - VW));
+         cam.y = clamp(player.y - VH / 2, 0, Math.max(0, WORLD.h - VH)); }
+  render(ts);
+}
+requestAnimationFrame(loop);
+
+function showEnd(wonGame) {
+  const mins = Math.floor(G.playTime / 60), secs = Math.floor(G.playTime % 60);
+  document.getElementById('endTitle').textContent = wonGame ? '✦ 原野守护者 ✦' : '冒险暂告段落';
+  document.getElementById('endText').innerHTML = wonGame
+    ? `星辰碎片重归天幕,魔物退回密林深处。<br>用时 ${mins} 分 ${secs} 秒 · 等级 Lv.${player.level} · 金币 ${G.coins} · 击退魔物 ${G.kills} 只<br>谢谢你守护这片原野。`
+    : `你倒在了原野上……但传说不会就此结束。<br>坚持了 ${mins} 分 ${secs} 秒 · 等级 Lv.${player.level} · 碎片 ${G.shards}/5 · 击退魔物 ${G.kills} 只`;
+  document.getElementById('againBtn').textContent = wonGame ? '继续自由探索' : '在村庄复活';
+  document.getElementById('endScreen').classList.remove('hidden');
+}
+document.getElementById('startBtn').addEventListener('click', () => {
+  audio(); sfx.quest();
+  document.getElementById('startScreen').classList.add('hidden');
+  G.running = true;
+  toast('去找村庄中央的长老聊聊吧', 3400);
+});
+document.getElementById('againBtn').addEventListener('click', () => {
+  document.getElementById('endScreen').classList.add('hidden');
+  if (G.over) {                       // 复活:回村庄,保留进度
+    G.over = false; player.hp = player.maxHp;
+    player.x = VILLAGE.x; player.y = VILLAGE.y + 190;
+    toast('你在村庄醒了过来');
+  }
+  G.running = true;
+});
+document.getElementById('restartBtn').addEventListener('click', () => location.reload());
+</script>
+</body>
+</html>
