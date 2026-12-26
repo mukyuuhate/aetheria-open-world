@@ -1,3 +1,9 @@
+![make.fun](https://make.fun/badge/best-open-world-game-20261224-0000.svg)
+![rank](https://make.fun/badge/best-open-world-game-20261224-0000/mukyuuhate/aetheria-open-world/rank.svg)
+![reward](https://make.fun/badge/best-open-world-game-20261224-0000/mukyuuhate/aetheria-open-world/reward.svg)
+
+Entry for the make.fun bounty: https://make.fun/bounty/best-open-world-game-20261224-0000
+
 # 星尘原野 · Aetheria
 
 一款单文件浏览器开放世界冒险游戏:探索村庄、森林、河流与湖泊,收集星辰碎片,
